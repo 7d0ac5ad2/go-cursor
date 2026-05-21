@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Крестики-нолики</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, "Segoe UI", sans-serif;
+      background: linear-gradient(145deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      color: #eee;
+    }
+    .game {
+      text-align: center;
+      padding: 1.5rem;
+    }
+    h1 {
+      margin: 0 0 0.75rem;
+      font-size: 1.75rem;
+      font-weight: 600;
+    }
+    .scoreboard {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      margin-bottom: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+    }
+    .scoreboard-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      margin-right: 0.25rem;
+    }
+    .score-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 3.5rem;
+    }
+    .score-label {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .score-label.x { color: #e63946; }
+    .score-label.o { color: #7eb8da; }
+    .score-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .score-sep {
+      font-size: 1.5rem;
+      color: #64748b;
+      font-weight: 300;
+    }
+    .status {
+      min-height: 1.5rem;
+      margin-bottom: 1rem;
+      font-size: 1.1rem;
+      color: #a8dadc;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 5rem);
+      grid-template-rows: repeat(3, 5rem);
+      gap: 6px;
+      margin: 0 auto 1.25rem;
+    }
+    .cell {
+      width: 5rem;
+      height: 5rem;
+      border: none;
+      border-radius: 10px;
+      background: #e8f4f8;
+      color: #1a1a2e;
+      font-size: 2.5rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .cell:hover:not(:disabled) {
+      background: #fff;
+      transform: scale(1.03);
+    }
+    .cell:disabled {
+      cursor: default;
+    }
+    .cell.x { color: #e63946; }
+    .cell.o { color: #1d3557; }
+    .cell.win {
+      background: #ffd166;
+      color: #1a1a2e;
+    }
+    .reset {
+      padding: 0.6rem 1.4rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      background: #e63946;
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .reset:hover { background: #d62839; }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <div class="scoreboard" aria-live="polite">
+      <span class="scoreboard-title">Счёт побед</span>
+      <div class="score-item">
+        <span class="score-label x">X</span>
+        <span class="score-value" id="scoreX">0</span>
+      </div>
+      <span class="score-sep">—</span>
+      <div class="score-item">
+        <span class="score-label o">O</span>
+        <span class="score-value" id="scoreO">0</span>
+      </div>
+    </div>
+    <h1>Крестики-нолики</h1>
+    <p class="status" id="status">Ход: X</p>
+    <div class="board" id="board" role="grid" aria-label="Поле 3 на 3"></div>
+    <button type="button" class="reset" id="reset">Новая игра</button>
+  </div>
+  <script>
+    const lines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+    let board = Array(9).fill("");
+    let current = "X";
+    let over = false;
+    let scoreX = 0;
+    let scoreO = 0;
+
+    const statusEl = document.getElementById("status");
+    const boardEl = document.getElementById("board");
+    const resetBtn = document.getElementById("reset");
+    const scoreXEl = document.getElementById("scoreX");
+    const scoreOEl = document.getElementById("scoreO");
+
+    function updateScoreboard() {
+      scoreXEl.textContent = scoreX;
+      scoreOEl.textContent = scoreO;
+    }
+
+    function render() {
+      boardEl.innerHTML = "";
+      board.forEach((val, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cell" + (val ? " " + val.toLowerCase() : "");
+        btn.textContent = val;
+        btn.disabled = over || val !== "";
+        btn.setAttribute("aria-label", "Клетка " + (i + 1));
+        btn.addEventListener("click", () => play(i));
+        boardEl.appendChild(btn);
+      });
+    }
+
+    function winner() {
+      for (const [a, b, c] of lines) {
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return { player: board[a], line: [a, b, c] };
+        }
+      }
+      return null;
+    }
+
+    function play(i) {
+      if (over || board[i]) return;
+      board[i] = current;
+      const win = winner();
+      if (win) {
+        over = true;
+        if (win.player === "X") scoreX++;
+        else scoreO++;
+        updateScoreboard();
+        statusEl.textContent = "Победил " + win.player + "!";
+        highlight(win.line);
+        return;
+      }
+      if (board.every(Boolean)) {
+        over = true;
+        statusEl.textContent = "Ничья!";
+        render();
+        return;
+      }
+      current = current === "X" ? "O" : "X";
+      statusEl.textContent = "Ход: " + current;
+      render();
+    }
+
+    function highlight(indices) {
+      const cells = boardEl.querySelectorAll(".cell");
+      indices.forEach(i => cells[i].classList.add("win"));
+      cells.forEach((cell, i) => { cell.disabled = true; });
+    }
+
+    function reset() {
+      board = Array(9).fill("");
+      current = "X";
+      over = false;
+      statusEl.textContent = "Ход: X";
+      render();
+    }
+
+    resetBtn.addEventListener("click", reset);
+    render();
+  </script>
+</body>
+</html>

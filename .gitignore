@@ -1,0 +1,15 @@
+# Binaries
+/bin/
+*.exe
+*.exe~
+
+# Runtime
+server.pid.txt
+
+# OS
+Thumbs.db
+Desktop.ini
+
+# IDE
+.idea/
+.vscode/
